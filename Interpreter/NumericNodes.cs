@@ -7,8 +7,13 @@ namespace Interpreter
 {
     public abstract class NumericNode : Node
     {
-        protected static Random r = new Random();
-        public abstract int eval(Interpret interpreter);
+		public int evalWithLogging(Interpret interpreter)
+		{
+			var res = eval(interpreter);
+			interpreter.logInt(res, this.ID);
+			return res;
+		}
+		public abstract int eval(Interpret interpreter);
 
 		public override NodeClass getNodeClass()
 		{
@@ -69,7 +74,7 @@ namespace Interpreter
 		}
 	}
 
-    public class InputNode : NumericNode
+    public class ReadInputNode : NumericNode
     {
         int inputIndex;
 
@@ -83,7 +88,7 @@ namespace Interpreter
             return "Input[" + inputIndex + "]";
         }
 
-        public InputNode(int inputIndex)
+        public ReadInputNode(int inputIndex)
         {
             this.inputIndex = inputIndex;
         }
@@ -92,7 +97,7 @@ namespace Interpreter
 
         public override object Clone()
         {
-            return new InputNode(this.inputIndex);
+            return new ReadInputNode(this.inputIndex);
         }
 
 		public override string getLabel()
@@ -104,7 +109,7 @@ namespace Interpreter
 		{
 			if (n.type == this.type)
 			{
-				InputNode other = n as InputNode;
+				ReadInputNode other = n as ReadInputNode;
 				return other.inputIndex == this.inputIndex;
 			}
 			return false;
@@ -113,7 +118,6 @@ namespace Interpreter
 	}
 
     #region unary operators and math functions
-
     public abstract class NumericUnaryOperator : NumericNode
     {
 		public NumericNode experssion => (NumericNode)successors.get(0);
@@ -149,41 +153,13 @@ namespace Interpreter
 		}
 	}
 
-	public class RandomGeneratorNode : NumericUnaryOperator
-	{
-		public override NodeType type => NodeType.Rand;
-
-		public RandomGeneratorNode()
-		{
-
-		}
-
-		public RandomGeneratorNode(NumericNode limit)
-			:base(limit)
-		{
-		}
-
-		public override int eval(Interpret interpreter)
-		{
-			int limit = experssion.eval(interpreter);
-			if (limit <= 0)
-				return 0;
-			return r.Next(limit);
-		}
-
-		public override string ToString()
-		{
-			return "Random()";
-		}
-	}
-
 	public class LogFunction : NumericUnaryOperator
     {
         public override NodeType type => NodeType.Log;
 
         public override int eval(Interpret interpreter)
         {
-			int argument = experssion.eval(interpreter);
+			int argument = experssion.evalWithLogging(interpreter);
 			if (argument <= 0)
 				return 0;
 			return (int)Math.Round(Math.Log(argument, 2));
@@ -210,7 +186,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            return (int)Math.Round(Math.Sin(experssion.eval(interpreter)));
+            return (int)Math.Round(Math.Sin(experssion.evalWithLogging(interpreter)));
         }
 
 		public override string getLabel()
@@ -235,7 +211,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            return (int)Math.Round(Math.Tan(experssion.eval(interpreter)));
+            return (int)Math.Round(Math.Tan(experssion.evalWithLogging(interpreter)));
         }
 
 		public override string getLabel()
@@ -260,7 +236,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            int value = experssion.eval(interpreter);
+            int value = experssion.evalWithLogging(interpreter);
             return value * value;
         }
 
@@ -290,7 +266,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-			int argument = experssion.eval(interpreter);
+			int argument = experssion.evalWithLogging(interpreter);
 			if (argument < 0)
 				return 0;
 			return (int)Math.Round(Math.Sqrt(argument));
@@ -368,7 +344,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            return first.eval(interpreter) + second.eval(interpreter);
+            return first.evalWithLogging(interpreter) + second.evalWithLogging(interpreter);
         }
 
 		public override string getLabel()
@@ -388,7 +364,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            return first.eval(interpreter) - second.eval(interpreter);
+            return first.evalWithLogging(interpreter) - second.evalWithLogging(interpreter);
         }
 
 		public override string getLabel()
@@ -412,10 +388,10 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-			int secondVal = second.eval(interpreter);
+			int secondVal = second.evalWithLogging(interpreter);
 			if (secondVal == 0)
 				return 0;
-			return first.eval(interpreter) / secondVal;
+			return first.evalWithLogging(interpreter) / secondVal;
         }
 
 		public override string getLabel()
@@ -440,7 +416,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            return first.eval(interpreter) * second.eval(interpreter);
+            return first.evalWithLogging(interpreter) * second.evalWithLogging(interpreter);
         }
 
 		public override string getLabel()
@@ -464,10 +440,10 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-			int firstVal = first.eval(interpreter);
+			int firstVal = first.evalWithLogging(interpreter);
 			if (firstVal == 0)
 				return 0;
-			int secondVal = second.eval(interpreter);
+			int secondVal = second.evalWithLogging(interpreter);
 			if (secondVal == 0)
 				return firstVal;
 
@@ -494,7 +470,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            return expression.eval(interpreter) ? 1 : 0;
+            return expression.evalWithLogging(interpreter) ? 1 : 0;
         }
 
         public override string ToString()
@@ -555,7 +531,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            return interpreter.getNumVariable(variableIndex.eval(interpreter)).getValue();
+            return interpreter.getNumVariable(variableIndex.evalWithLogging(interpreter)).getValue();
         }
 
         public override string ToString()
@@ -596,7 +572,8 @@ namespace Interpreter
 
 		public override int eval(Interpret interpreter)
 		{
-			return interpreter.getValueFromList(this.listIndex.eval(interpreter), this.itemIndex.eval(interpreter)).eval(interpreter);
+			return interpreter.getValueFromList(this.listIndex.evalWithLogging(interpreter),
+				this.itemIndex.evalWithLogging(interpreter)).evalWithLogging(interpreter);
 		}
 
 		public override string ToString()
@@ -638,7 +615,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            return interpreter.getList(listIndex.eval(interpreter)).Count;
+            return interpreter.getList(listIndex.evalWithLogging(interpreter)).Count;
         }
 
         public override string ToString()
@@ -679,7 +656,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            List<NumericVariable> list = interpreter.getList(listIndex.eval(interpreter));
+            List<NumericVariable> list = interpreter.getList(listIndex.evalWithLogging(interpreter));
             if (list.Count == 0)
                 return 0;
             return list[0].getValue();
@@ -723,7 +700,7 @@ namespace Interpreter
 
         public override int eval(Interpret interpreter)
         {
-            List<NumericVariable> list = interpreter.getList(listIndex.eval(interpreter));
+            List<NumericVariable> list = interpreter.getList(listIndex.evalWithLogging(interpreter));
             if (list.Count == 0)
                 return 0;
             return list[list.Count - 1].getValue();

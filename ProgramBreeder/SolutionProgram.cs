@@ -15,19 +15,26 @@ namespace ProgramBreeder
         private directiveEntryPoint mainEntryPoint;
 		private List<DirectiveNode> directivesList;
 
+		public ProgramProperties properties;
+		private int inputsCount => properties.inputsCount;
+		private int outputsCount => properties.outputsCount;
+
+		public int InputsCount { get => inputsCount; }
+		public int OutputsCount { get => outputsCount; }
+
 		/// <summary>
 		/// Evaluates the given sample. Runs the program on inputs given by the sample and stores outputs of the program in sample.RealOutputs.
 		/// </summary>
 		/// <param name="sample"></param>
-		/// <param name="interpret"></param>
+		/// <param name="interpreter"></param>
 		/// <returns></returns>
-		public void evaluate(TrainingSample sample, Interpret interpret)
+		public void evaluate(TrainingSample sample, Interpret interpreter)
 		{
-			interpret.reset();
-			interpret.numericInputs = sample.inputs.ToList();
-			this.execute(interpret);
+			interpreter.reset();
+			interpreter.numericInputs = sample.inputs.ToList();
+			this.execute(interpreter);
 			for (int i = 0; i < sample.outputsCount; i++)
-				sample.realOutputs[i] = interpret.outputs[i];
+				sample.realOutputs[i] = interpreter.outputs[i];
 		}
 
 		/// <summary>
@@ -35,6 +42,7 @@ namespace ProgramBreeder
 		/// The method assumes that all these directives are isolated, i.e. that their nextDirective is directiveTerminal or null.
 		/// </summary>
 		/// <param name="list"></param>
+		[Obsolete]
 		public SolutionProgram(List<DirectiveNode> list)
 		{
 			this.directivesList = list;
@@ -45,9 +53,14 @@ namespace ProgramBreeder
 			}
 			if (list.Last().type != NodeType.dirTerminal)
 			{
-				list.Last().setSuccessor(new directiveTerminal(), list.Last().successors.count - 1);
+				list.Last().setSuccessor(directiveTerminal.instance, list.Last().successors.count - 1);
 			}
 			removeDirSequence();
+			foreach (var node in getAllNodes())
+			{
+				if (node is DirectiveNode && (node as DirectiveNode).getNextDirective() == null)
+					(node as DirectiveNode).setNextDirective(directiveTerminal.instance);
+			}
 		}
 
 		/// <summary>
@@ -60,7 +73,7 @@ namespace ProgramBreeder
 				Node sequenceNode = getAllNodes().First(n => n is directivesSequence);
 				Node parrent = sequenceNode.predecessor;
 				Node successor = sequenceNode.successors.GetSlot(0).nodeConnectedToSlot;    //directive sequences have only one successor.
-				parrent.setSuccessor(successor, sequenceNode.indexInParrentsSlot);  //circumvents the sequence node
+				parrent.setSuccessor(successor, sequenceNode.indexInParrentsSlot);			//circumvents the sequence node
 			}
 		}
 
@@ -68,10 +81,11 @@ namespace ProgramBreeder
 		/// Creates a program from given directive. The method assumes that given directive node contains the whole program in a tree form, i.e. that its successors are already set. Method will not change the node nor any of its successors.
 		/// </summary>
 		/// <param name="treeRoot"></param>
-		public SolutionProgram(DirectiveNode treeRoot)
+		public SolutionProgram(DirectiveNode treeRoot, ProgramProperties properties)
 		{
 			this.directivesList = new List<DirectiveNode>() { treeRoot };
 			this.mainEntryPoint = new directiveEntryPoint(treeRoot);
+			this.properties = properties;
 		}
 
 		public void execute(Interpret interpreter)
@@ -129,7 +143,7 @@ namespace ProgramBreeder
 
 		public object Clone()
 		{
-			return new SolutionProgram((DirectiveNode)getEntryPoint().getNextDirective().createDeepCopy());
+			return new SolutionProgram((DirectiveNode)getEntryPoint().getNextDirective().createDeepCopy(), this.properties);
 		}
 
 		public void tryRepair(ConstrainMapping constrains)

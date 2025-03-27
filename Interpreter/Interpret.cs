@@ -9,7 +9,7 @@ namespace Interpreter
 	{
 		#region constants
 
-		public static readonly int variablesLimit = 1000,
+		public static readonly int variablesLimit = 100,
 			listsLimit = 100;
 
 		#endregion
@@ -17,16 +17,12 @@ namespace Interpreter
 		#region Data
 
 		public NumericVariable[] numVariables;
-		[Obsolete]
-		public BooleanVariable[] boolVariables;
-
 		public List<List<NumericVariable>> lists;
 		public List<int> numericInputs;
 		public int[] outputs;
+		public Dictionary<int, int> intNodesValues = new Dictionary<int, int>();
+		public Dictionary<int, bool> boolNodesValues = new Dictionary<int, bool>();
 
-		[Obsolete]
-		public List<bool> logicalInputs;
-		
 		#endregion
 
 		#region Getters and other methods for accessing the data
@@ -42,18 +38,6 @@ namespace Interpreter
 				numVariables[variableIndex] = new NumericVariable();
 			}
 			return numVariables[variableIndex];
-		}
-
-		[Obsolete]
-		public BooleanVariable getBoolVariable(int variableIndex)
-		{
-			if (variableIndex >= variablesLimit)
-				return getBoolVariable(variableIndex % variablesLimit);
-			if (boolVariables[variableIndex] == null)
-			{
-				boolVariables[variableIndex] = new BooleanVariable();
-			}
-			return boolVariables[variableIndex];
 		}
 
 		public List<NumericVariable> getList(int listIndex)
@@ -97,31 +81,43 @@ namespace Interpreter
 			return numericInputs[inputIndex % numericInputs.Count];
 		}
 
-        #endregion
+		#endregion
 
-        #region Constructors
+		#region Constructors
 
-        public Interpret()
-        {
-            this.numVariables = new NumericVariable[variablesLimit];
+		public Interpret()
+		{
+			this.numVariables = new NumericVariable[variablesLimit];
 			this.outputs = new int[variablesLimit];
-            this.lists = new List<List<NumericVariable>>();
-            for (int i = 0; i < listsLimit; i++)
-            {
-                lists.Add(new List<NumericVariable>());
-            }
-        }
+			this.lists = new List<List<NumericVariable>>();
+			for (int i = 0; i < listsLimit; i++)
+			{
+				lists.Add(new List<NumericVariable>());
+			}
+		}
 
 		#endregion
 
 		public void reset()
 		{
+			intNodesValues.Clear();
+			boolNodesValues.Clear();
 			this.numVariables = new NumericVariable[variablesLimit];
 			this.outputs = new int[variablesLimit];
 			for (int i = 0; i < listsLimit; i++)
 			{
 				lists[i].Clear();
 			}
+		}
+
+		public void logInt(int value, int nodeID)
+		{
+			intNodesValues[nodeID] = value;
+		}
+
+		public void logBool(bool value, int nodeID)
+		{
+			boolNodesValues[nodeID] = value;
 		}
 
 	}

@@ -75,7 +75,7 @@ namespace ProgramBreeder
 			switch (c)
 			{
 				case NodeClass.directive:
-					attr.Color=Color.Black;
+					attr.Color=Color.Green;
 					attr.Shape = Shape.Box;
 					break;
 				case NodeClass.numeric:
@@ -90,12 +90,20 @@ namespace ProgramBreeder
 			}
 			switch (type)
 			{
+				case NodeType.dirWhile:
+				case NodeType.dirFor:
+				case NodeType.dirForeach:
+					attr.FillColor = Color.DarkRed;
+					break;
 				case NodeType.dirTerminal:
 					attr.Shape = Shape.Diamond;
 					break;
 				case NodeType.NumInput:
-					//attr.FillColor = Color.DarkGoldenrod;
+					attr.FillColor = Color.DarkGoldenrod;
 					attr.Shape = Shape.DoubleCircle;
+					break;
+				case NodeType.dirSetOutput:
+					attr.FillColor = Color.Green;
 					break;
 			}
 
@@ -112,6 +120,7 @@ namespace ProgramBreeder
 
 		private static graphNode generateSubtree(Node n, Graph g)
 		{
+			
 			graphNode no = createGraphNode(n);
 			g.AddNode(no);
 			List<Node> successors = new List<Node>();
@@ -119,6 +128,7 @@ namespace ProgramBreeder
 			int succIndex = 0;
 			foreach (var succ in successors)
 			{
+				if (succ == directiveTerminal.instance) continue;
 				graphNode succNode = generateSubtree(succ, g);
 				Edge e = g.AddEdge(no.Id, n.successors.GetSlot(succIndex).argumentDescription, succNode.Id);
 				if (n.successors.GetSlot(succIndex).argumentDescription == "next directive") //is next successor edge

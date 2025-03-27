@@ -9,6 +9,13 @@ namespace Interpreter
     {
         public abstract bool eval(Interpret interpreter);
 
+		public bool evalWithLogging(Interpret interpreter)
+		{
+			var res = eval(interpreter);
+			interpreter.logBool(res, this.ID);
+			return res;
+		}
+
 		public override NodeClass getNodeClass()
 		{
 			return NodeClass.boolean;
@@ -19,81 +26,6 @@ namespace Interpreter
 			return ToString();
 		}
 	}
-
-	#region constants
-
-	[Obsolete]
-	public class BoolConstant :BoolNode
-    {
-        private bool value;
-
-        public override bool eval(Interpret interpreter)
-        {
-            return value;
-        }
-
-        public BoolConstant(bool value)
-        {
-            this.value = value;
-        }
-
-        public override string ToString()
-        {
-            return (value ? "TRUE" : "FALSE");
-        }
-
-        public override NodeType type => NodeType.BoolConstant;
-
-        public override object Clone()
-        {
-            return new BoolConstant(this.value);
-        }
-
-		protected override void createSlots()
-		{
-			this.successors = NodeSuccessors.empty;
-		}
-
-		public override bool isEqual(Node n)
-		{
-			if(n.type == this.type)
-			{
-				BoolConstant other = n as BoolConstant;
-				return other.value == this.value;
-			}
-			return false;
-		}
-	}
-
-	[Obsolete]
-    public class BoolInput : BoolNode
-    {
-        int inputIndex;
-
-		public override NodeType type => throw new Exception();
-
-        public override bool eval(Interpret interpreter)
-        {
-            return interpreter.logicalInputs[inputIndex];
-        }
-
-        public override string ToString()
-        {
-            return "BoolInput(" + inputIndex + ")";
-        }
-
-        public BoolInput(int inputIndex)
-        {
-            this.inputIndex = inputIndex;
-        }
-
-        public override object Clone()
-        {
-            return new BoolInput(this.inputIndex);
-        }
-    }
-
-    #endregion
 
     #region numeric relational operators
     public abstract class BoolRelationOperator : BoolNode
@@ -116,7 +48,7 @@ namespace Interpreter
 
 		public BoolRelationOperator(NumericNode first, NumericNode second)
 		{
-			createSlots();
+			//createSlots();
 			successors.setSuccessor(first, 0);
 			successors.setSuccessor(second, 1);
 		}
@@ -144,9 +76,9 @@ namespace Interpreter
 		{
         }
 
-        public override bool eval(Interpret interpreter)
+		public override bool eval(Interpret interpreter)
         {
-            return first.eval(interpreter) == second.eval(interpreter);
+            return first.evalWithLogging(interpreter) == second.evalWithLogging(interpreter);
         }
 
 		public override string getLabel()
@@ -170,7 +102,7 @@ namespace Interpreter
 
         public override bool eval(Interpret interpreter)
         {
-            return first.eval(interpreter) <= second.eval(interpreter);
+            return first.evalWithLogging(interpreter) <= second.evalWithLogging(interpreter);
         }
 
 		public override string getLabel()
@@ -194,7 +126,7 @@ namespace Interpreter
 
 		public override bool eval(Interpret interpreter)
         {
-            return first.eval(interpreter) < second.eval(interpreter);
+            return first.evalWithLogging(interpreter) < second.evalWithLogging(interpreter);
         }
 
 		public override string getLabel()
@@ -223,7 +155,7 @@ namespace Interpreter
 
 		public BoolUnaryLogicOperator(BoolNode exp)
 		{
-			createSlots();
+			//createSlots();
 			this.setSuccessor(exp, 0);
 		}
 
@@ -236,7 +168,7 @@ namespace Interpreter
 
 		protected override void createSlots()
 		{
-			base.createSlots();
+			//base.createSlots();
 			Slot[] s = new Slot[] { new Slot(NodeClass.boolean, "argument", 0)};
 			successors = new NodeSuccessors(s, this);
 		}
@@ -251,7 +183,7 @@ namespace Interpreter
 
         public override bool eval(Interpret interpreter)
         {
-            return !exp.eval(interpreter);
+            return !exp.evalWithLogging(interpreter);
         }
 
         public override string ToString()
@@ -323,7 +255,7 @@ namespace Interpreter
 
         public override bool eval(Interpret interpreter)
         {
-            return first.eval(interpreter) && second.eval(interpreter);
+            return first.evalWithLogging(interpreter) && second.evalWithLogging(interpreter);
         }
 
 		public override string getLabel()
@@ -346,7 +278,7 @@ namespace Interpreter
 
         public override bool eval(Interpret interpreter)
         {
-            return first.eval(interpreter) || second.eval(interpreter);
+            return first.evalWithLogging(interpreter) || second.evalWithLogging(interpreter);
         }
 
 		public override string getLabel()
@@ -370,7 +302,7 @@ namespace Interpreter
 
         public override bool eval(Interpret interpreter)
         {
-            return first.eval(interpreter) ^ second.eval(interpreter);
+            return first.evalWithLogging(interpreter) ^ second.evalWithLogging(interpreter);
         }
 
 		public override string getLabel()

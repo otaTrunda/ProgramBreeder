@@ -125,7 +125,7 @@ namespace Interpreter
 			//states that the input to the program has to be accessed somewhere in the program
 			Func<Node, (Node, SubtreeConstrain)> globalConstrain = new Func<Node, (Node, SubtreeConstrain)>(n =>
 			{
-				Node requiredSubtree = new InputNode(0);
+				Node requiredSubtree = new ReadInputNode(0);
 				return (n, new MustContainSubtreeConstrain(r, requiredSubtree));
 			});
 			res.addConstrain(NodeType.dirEntryPoint, globalConstrain);

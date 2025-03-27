@@ -19,7 +19,7 @@ namespace Interpreter
 		Div,
 		Mod,
 		Multiply,
-		Rand,
+		//Rand,
 		ValueGetter,
 		ListSizeGetter,
 		ListGetValue,
@@ -27,7 +27,7 @@ namespace Interpreter
 		ListGetLast,
 		Bool2Num,
 		//BoolInput,	//boolean inputs are no longer supported. Use numeric inputs instead with 0 = false, 1 = true (or any other way you like)
-		BoolConstant,
+		//BoolConstant,
 		Equals,
 		Less,
 		LessEq,
@@ -159,8 +159,13 @@ namespace Interpreter
 			this.argumentClass = argumentClass;
 			this.argumentDescription = argumentDescription;
 			this.index = index;
-			if (argumentClass == NodeClass.directive)
-				this.nodeConnectedToSlot = new directiveTerminal();
+			//if (argumentClass == NodeClass.directive)				// the caller is responsible for setting this.
+			//	this.nodeConnectedToSlot = new directiveTerminal();
+		}
+
+		public override string ToString()
+		{
+			return $"Slot [{argumentDescription}]: {(nodeConnectedToSlot == null ? "null" : nodeConnectedToSlot.toSourceCode())}";
 		}
 	}
 
@@ -224,7 +229,7 @@ namespace Interpreter
 			switch (type)
 			{
 				case NodeType.NumInput:
-					return new InputNode(0);
+					return new ReadInputNode(0);
 				case NodeType.NumConst:
 					return new NumericConstant(0);
 				case NodeType.Log:
@@ -247,14 +252,12 @@ namespace Interpreter
 					return new ModOperator();
 				case NodeType.Multiply:
 					return new MultiplyOperator();
-				case NodeType.Rand:
-					return new RandomGeneratorNode();
+				//case NodeType.Rand:
+				//	return new RandomGeneratorNode();
 				case NodeType.Bool2Num:
 					return new BoolToNumber();
 				//case NodeType.BoolInput:
 				//	return new BoolInput(0);
-				case NodeType.BoolConstant:
-					return new BoolConstant(false);
 				case NodeType.Equals:
 					return new BoolEqualsOperator();
 				case NodeType.Less:
@@ -270,7 +273,7 @@ namespace Interpreter
 				case NodeType.NOT:
 					return new BoolLogicNotOperator();
 				case NodeType.dirTerminal:
-					return new directiveTerminal();
+					return directiveTerminal.instance;
 				case NodeType.dirAssign:
 					return new directiveAssign();
 				case NodeType.dirAddFirst:
@@ -318,7 +321,7 @@ namespace Interpreter
 
 		public static List<Node> prototypes = new List<Node>()
 		{
-			 new InputNode(0),
+			 new ReadInputNode(0),
 			 new NumericConstant(0),
 			 new LogFunction(),
 			 new SinFunction(),
@@ -330,10 +333,8 @@ namespace Interpreter
 			 new DivOperator(),
 			 new ModOperator(),
 			 new MultiplyOperator(),
-			 new RandomGeneratorNode(),
-             new BoolToNumber(),
-			 new BoolInput(0),
-			 new BoolConstant(true),
+			 //new RandomGeneratorNode(),
+			 new BoolToNumber(),
 			 new BoolEqualsOperator(),
 			 new BoolLessOperator(),
 			 new BoolLessEqualOperator(),
@@ -345,49 +346,76 @@ namespace Interpreter
 	}
 
 	/// <summary>
-	/// Represents some constrains that has to hold during creation of nodes. E.g. that the node must not be a constant etc.
+	/// Represents statistics about the whole program that can be used to improve performance
+	/// It allows to check that variable that's assigned is also read, etc.
+	/// The stats are updated when the program candidate is evaluated
+	/// TODO we should also store stats about visit for each node during the evaluation
 	/// </summary>
-	public class NodeCreationConstrains
+	public class ProgramStatistics
 	{
-		public static NodeCreationConstrains empty = new NodeCreationConstrains();
+		private ProgramProperties properties;
+		private int maxAssignedVarIndexExclusive = 0;
+		private int maxAddedListIndexExclusive = 0;
+		public HashSet<int> unreadInputs = new HashSet<int>();
 
-		public static bool isConstant(NodeType t)
+		/// <summary>
+		/// Returns the number of numeric outputs of the program
+		/// </summary>
+		public int outputsCount => properties.outputsCount;
+
+		/// <summary>
+		/// Returns the number of numeric inputs of the program
+		/// </summary>
+		public int inputsCount => properties.inputsCount;
+
+		/// <summary>
+		/// Returns an index "i" such that local variables 0..i-1 include all variables
+		/// that have been assigned in the program so far
+		/// </summary>
+		public int maxVariableIndex { get => maxAssignedVarIndexExclusive; }
+
+		public int maxListIndex { get => maxAddedListIndexExclusive; }
+
+		public void logAssignedVariable(int variableIndex)
 		{
-			switch (t)
-			{
-				case NodeType.NumConst:
-				case NodeType.BoolConstant:
-				case NodeType.dirTerminal:
-					return true;
-				default:
-					return false;
-			}
+			if (variableIndex > maxAssignedVarIndexExclusive - 1)
+				maxAssignedVarIndexExclusive = variableIndex + 1;
 		}
 
-		public bool isOK()
+		public void logAddedToList(int listIndex)
 		{
-			return true;
+			if (listIndex > maxAddedListIndexExclusive - 1)
+				maxAddedListIndexExclusive = listIndex + 1;
 		}
 
-		private List<Node> allAddedNodes;
-		private List<Constrain> constrains;
-
-		public void logNodeAdded(Node n)
+		public void logInputRead(int inputIndex)
 		{
-			allAddedNodes.Add(n);
+			unreadInputs.Add(inputIndex);
 		}
 
-		public NodeCreationConstrains()
-		{
-			allAddedNodes = new List<Node>();
-			constrains = Constrain.standardConstrains;
+        public ProgramStatistics(ProgramProperties properties)
+        {
+			this.properties = properties;
+			unreadInputs = Enumerable.Range(0, properties.inputsCount).ToHashSet();
 		}
 
-		public bool canBeAdded(Node n)
+		public ProgramStatistics(int inputsCount, int outputsCount)
+			:this(new ProgramProperties(inputsCount, outputsCount))
 		{
-			return constrains.All(c => c.canBeAdded(this.allAddedNodes, n));
+				
 		}
+    }
 
+	public class ProgramProperties
+	{
+		public int outputsCount;
+		public int inputsCount;
+
+		public ProgramProperties(int inputsCount, int outputsCount)
+		{
+			this.outputsCount = outputsCount;
+			this.inputsCount = inputsCount;
+		}
 	}
 
 	public enum NodeCreationContrainsOption
@@ -398,12 +426,11 @@ namespace Interpreter
 
 	public abstract class Node
 	{
-		public NodeCreationConstrains contrains;
-
 		public int indexInParrentsSlot;
 		public Node predecessor;
 
-		public static BoolConstant defaultBoolNode => new BoolConstant(true);
+		private static int IDHolder = 0;
+		public int ID { get; }
 
 		public static NumericNode defaultNumericNode => new NumericConstant(0);
 
@@ -463,14 +490,14 @@ namespace Interpreter
 		}
 
 		/// <summary>
-		/// Sets the nextDirective for this node.
+		/// Sets the successor for this node.
 		/// </summary>
 		/// <param name="succ"></param>
 		/// <param name="succIndex"></param>
 		public void setSuccessor(Node succ, int succIndex)
 		{
-			if (this.successors == null)
-				createSlots();
+			//if (this.successors == null)	//this can never happen. createSlots is called in the root constructor
+			//	createSlots();
 			successors.setSuccessor(succ, succIndex);
 			succ.predecessor = this;
 			succ.indexInParrentsSlot = succIndex;
@@ -491,9 +518,9 @@ namespace Interpreter
 
 		public Node()
 		{
-			this.contrains = new NodeCreationConstrains();
             //this is important. This constructor is called every time some inherited object is created.
 			createSlots();
+			this.ID = IDHolder++;
 		}
 
 		/// <summary>
@@ -579,7 +606,7 @@ namespace Interpreter
 				case NodeType.Div:
 				case NodeType.Mod:
 				case NodeType.Multiply:
-				case NodeType.Rand:
+				//case NodeType.Rand:
 				case NodeType.Bool2Num:
 				case NodeType.ValueGetter:
 				case NodeType.ListGetFirst:
@@ -588,7 +615,7 @@ namespace Interpreter
 				case NodeType.ListSizeGetter:
 					return NodeClass.numeric;
 				//case NodeType.BoolInput:
-				case NodeType.BoolConstant:
+				//case NodeType.BoolConstant:
 				case NodeType.Equals:
 				case NodeType.Less:
 				case NodeType.LessEq:

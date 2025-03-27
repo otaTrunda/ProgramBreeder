@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Interpreter;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -64,6 +65,7 @@ namespace ProgramBreeder
 
 	abstract class TrainingSamplesGenerator
 	{
+		public ProgramProperties properties;
 		protected static Random r => Program.r;
 		/// <summary>
 		/// Returns a sequence of training samples. Never call Count or other dangerous extension methods on this as the resulting sequence might be potentially infinite!!! 
@@ -83,27 +85,68 @@ namespace ProgramBreeder
 		{
 			return generateSamples().Take(count);
 		}
-	}
+
+		public virtual IEnumerable<TrainingSample> generateStratifiedSamples(int count)
+		{
+			List<TrainingSample> samplesToChooseFrom = generateSamples(count * 10).ToList();
+			var groups = samplesToChooseFrom.GroupBy(a => a.desiredOutputs2String).OrderBy(q => q.Count())
+				.Select(q => q.AsEnumerable()).ToList();
+
+			//List<TrainingSample> samples = InterleaveSequences(groups).Take(count).ToList();
+			return InterleaveSequences(groups).Take(count);
+		}
+
+		protected IEnumerable<T> InterleaveSequences<T>(List<IEnumerable<T>> sequences)
+		{
+			List<IEnumerator<T>> enumerators = sequences.Select(sequence => sequence.GetEnumerator()).ToList();
+			int sequenceIndex = 0;
+			while (enumerators.Any())
+			{
+				if (!enumerators[sequenceIndex].MoveNext())
+				{
+					enumerators.RemoveAt(sequenceIndex);
+					continue;
+				}
+				yield return enumerators[sequenceIndex].Current;
+				sequenceIndex = (sequenceIndex + 1) % enumerators.Count;
+			}
+		}
+
+		protected TrainingSamplesGenerator(ProgramProperties properties)
+        {
+			this.properties = properties;
+		}
+    }
 
 	abstract class SingleInputSingleOutputSamplesGenerator : TrainingSamplesGenerator
 	{
+		int maxInputValue = 1000000;
 		protected virtual int getInput()
 		{
-			return r.Next(1000000);
+			return r.Next(maxInputValue);
 		}
 
 		protected abstract int getOutput(int input);
 
 		public override IEnumerable<TrainingSample> generateSamples()
 		{
+			HashSet<int> generatedInputs = new HashSet<int>();
 			while (true)
 			{
 				int input = getInput();
+				while (generatedInputs.Contains(input)) input = getInput();
+				generatedInputs.Add(input);
 				int output = getOutput(input);
 				yield return new TrainingSample(new int[] { input }, new int[] { output });
 			}
 		}
-	}
+
+        protected SingleInputSingleOutputSamplesGenerator()
+			:base(new ProgramProperties(1, 1))
+        {
+            
+        }
+    }
 
 	class PrimalityTestingSamplesGenerator : SingleInputSingleOutputSamplesGenerator
 	{
@@ -177,7 +220,14 @@ namespace ProgramBreeder
 				yield return new TrainingSample(new int[] { first, second }, new int[] { result });
 			}
 		}
-	}
+
+        public MaximumOfTwo_SamplesGenerator()
+			:base(new ProgramProperties(2,1))
+        {
+            
+        }
+
+    }
 
 	class AlwaysOne_SamplesGenerator : SingleInputSingleOutputSamplesGenerator
 	{
@@ -186,4 +236,7 @@ namespace ProgramBreeder
 			return 1;
 		}
 	}
+
+
+
 }

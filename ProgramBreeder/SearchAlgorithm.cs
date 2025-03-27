@@ -30,19 +30,74 @@ namespace ProgramBreeder
 		/// <param name="batchSize"></param>
 		/// <param name="p"></param>
 		/// <returns></returns>
-		protected virtual double evaluate(int batchSize, SolutionProgram p)
+		protected virtual IEvaluation evaluate(int batchSize, SolutionProgram p)
 		{
-			int currectCount = 0;
+			int correctCount = 0;
+			Dictionary<int, List<(int nodeVal, int expectedOutput)>> intVals = new Dictionary<int, List<(int nodeVal, int expectedOutput)>>();
+			Dictionary<int, List<(bool nodeVal, int expectedOutput)>> boolVals = new Dictionary<int, List<(bool nodeVal, int expectedOutput)>>();
+
 			//var samples = generator.generateSamples(batchSize).ToList();
-			foreach (var sample in generator.generateSamples(batchSize))
+			foreach (var sample in generator.generateStratifiedSamples(batchSize))
 			{
 				p.evaluate(sample, i);
 				bool isCorrect = sample.isCorrectlyAnswered;
 				printMSG(sample.ToString() + "\treal output: " + sample.realOutputs2String + " " + (isCorrect ? "OK" : "WRONG"), true);
 				if (isCorrect)
-					currectCount++;
+					correctCount++;
+				logData(i, intVals, boolVals, sample);
 			}
-			return ((double)(currectCount * 100) / batchSize);
+
+			var correctness = (double)(correctCount) / batchSize;
+			var correlation = getMaxCorelation(intVals, boolVals);
+			//return ((double)(correctCount * 100) / batchSize);
+			//return correlation
+
+			var res = new Evaluation1(correctness, correlation);
+
+			return res;
+		}
+
+		protected void logData(Interpret i, Dictionary<int, List<(int nodeVal, int expectedOutput)>> intVals, 
+			Dictionary<int, List<(bool nodeVal, int expectedOutput)>> boolVals, TrainingSample sample)
+		{
+			foreach (var item in i.boolNodesValues)
+			{
+				if (!boolVals.ContainsKey(item.Key))
+					boolVals.Add(item.Key, new List<(bool nodeVal, int expectedOutput)>());
+				boolVals[item.Key].Add((item.Value, sample.desiredOutputs.First()));	// only logging the FIRST output !!!!
+			}
+			foreach (var item in i.intNodesValues)
+			{
+				if (!intVals.ContainsKey(item.Key))
+					intVals.Add(item.Key, new List<(int nodeVal, int expectedOutput)>());
+				intVals[item.Key].Add((item.Value, sample.desiredOutputs.First()));     // only logging the FIRST output !!!!
+			}
+		}
+
+		protected double getMaxCorelation(Dictionary<int, List<(int nodeVal, int expectedOutput)>> intVals, Dictionary<int, 
+			List<(bool nodeVal, int expectedOutput)>> boolVals)
+		{
+			if (intVals.Count == 0 || boolVals.Count == 0) return 0;
+			var correlationsPerOutputPerVariable = new List<double>();
+			foreach (var intVar in intVals.Values)
+			{
+				var correlation = getCorrelation(intVar);
+				correlationsPerOutputPerVariable.Add(correlation);
+			}
+			foreach (var boolVar in boolVals.Values)
+			{
+				var correlation = getCorrelation(boolVar.Select(q => q.nodeVal ? (1, q.expectedOutput) : (0, q.expectedOutput)).ToList());
+				correlationsPerOutputPerVariable.Add(correlation);
+			}
+			
+			return correlationsPerOutputPerVariable.Max(q => q);
+		}
+
+		private double getCorrelation(List<(int nodeVal, int expectedOutput)> data)
+		{
+			var res = Utils.StatisticalUtils.ComputeCorrelation(data);
+			if (Double.IsNaN(res)) return 0;
+			return res > 0 ? res : -res;
 		}
 
 		protected SearchAlgorithm(TrainingSamplesGenerator generator)
@@ -61,7 +116,7 @@ namespace ProgramBreeder
 		{
 			for (int i = 0; i < programs.Count; i++)
 			{
-				double evaluation = evaluate(batchSize, programs[i].item);
+				IEvaluation evaluation = evaluate(batchSize, programs[i].item);
 				programs[i].value = evaluation;
 			}
 		}
@@ -78,14 +133,15 @@ namespace ProgramBreeder
 		private int batchSize = 100;
 		private NodeTypeFrequencyProfile profile;
 		PointMutation mutator;
-		private Selector<SolutionProgram> selector = new RouletteSelector<SolutionProgram>();
+		private Selector<SolutionProgram> selector = new TournamentSelector<SolutionProgram>();
+		private int treesDepth = 5;
 
 		public RandomMutationSearch(TrainingSamplesGenerator generator, int mutationsInEachStep, NodeTypeFrequencyProfile profile)
 			:base(generator)
 		{
 			this.mutationsInStep = mutationsInEachStep;
 			this.profile = profile;
-			this. mutator = new PointMutation(profile, 3);
+			this.mutator = new PointMutation(profile, 3);
 			this.mutatedPrograms = new List<EvaluatedEntity<SolutionProgram>>();
 		}
 
@@ -93,7 +149,9 @@ namespace ProgramBreeder
 		{
 			watch.Start();
 
-			SolutionProgram current = new SolutionProgram((DirectiveNode)SearchMethodsSupport.createRandomTree(NodeClass.directive, profile, 3));
+			SolutionProgram current = new SolutionProgram((DirectiveNode)NodeCreator.defaultCreator().
+				createRandomTree(NodeClass.directive, profile, treesDepth, new ProgramStatistics(generator.properties)), generator.properties);
+			
 			int steps = 0;
 			while (watch.Elapsed < timeLimit)
 			{
@@ -102,24 +160,28 @@ namespace ProgramBreeder
 				for (int i = 0; i < mutationsInStep; i++)
 				{
                     SolutionProgram mutated = (SolutionProgram)current.Clone();
+					//new GraphVisualizer().visualizeDialog(ProgramTreeDrawer.createGraph(mutated));
 					mutator.modify(mutated);
-					mutatedPrograms.Add(new EvaluatedEntity<SolutionProgram>(mutated, 0));
+					mutatedPrograms.Add(new EvaluatedEntity<SolutionProgram>(mutated, null));
 				}
-				mutatedPrograms.Add(new EvaluatedEntity<SolutionProgram>(new SolutionProgram((DirectiveNode)SearchMethodsSupport.createRandomTree(NodeClass.directive, profile, 3)), 0));
+				mutatedPrograms.Add(new EvaluatedEntity<SolutionProgram>(new SolutionProgram((DirectiveNode)NodeCreator
+					.defaultCreator().createRandomTree(NodeClass.directive, profile, 3, new ProgramStatistics(generator.properties)), generator.properties), null));
 				addEvaluation(batchSize, mutatedPrograms);
 				var selected = selector.select(mutatedPrograms);
-				if (selected.value >= 99)	//more than 99% accuracy reached -> ending the search.
+				current = selected.item;
+				if (selected.value.percCorrect() >= 80)	//more than 99% accuracy reached -> ending the search.
 				{
-					printMSG(selected.value.ToString());
+					printMSG("Best evaluation: " + selected.value);
+					printMSG("Best program: " + selected.item.ToString());
 					return selected.item;
 				}
 
 				printMSG("Steps: " + steps);
-				printMSG("Best evaluation: " + mutatedPrograms.Max(p => p.value));
-				printMSG("Best program: " + mutatedPrograms.Where(p => p.value >= mutatedPrograms.Max(q => q.value)).First().item.ToString());
+				printMSG("Selected evaluation: " + selected.value);
+				printMSG("Best program: " + mutatedPrograms.Where(p => p.value.toDouble() >= mutatedPrograms.Max(q => q.value.toDouble())).First().item.ToString());
 			}
 			watch.Stop();
-			return mutatedPrograms.Where(p => p.value >= mutatedPrograms.Max(q => q.value)).First().item;
+			return mutatedPrograms.Where(p => p.value.toDouble() >= mutatedPrograms.Max(q => q.value.toDouble())).First().item;
 		}
 	}
 
@@ -135,7 +197,8 @@ namespace ProgramBreeder
 		public override SolutionProgram search(TimeSpan timeLimit)
 		{
 			watch = Stopwatch.StartNew();
-			var bestProgram = new SolutionProgram((DirectiveNode)SearchMethodsSupport.createRandomTree(NodeClass.directive, profile, maxDepth));
+			var bestProgram = new SolutionProgram((DirectiveNode)NodeCreator.defaultCreator()
+				.createRandomTree(NodeClass.directive, profile, maxDepth, new ProgramStatistics(generator.properties)), generator.properties);
 			var bestPerformance = evaluate(batchSize, bestProgram);
 			Console.WriteLine("best program: ");
 			Console.WriteLine(bestProgram.ToString());
@@ -143,9 +206,10 @@ namespace ProgramBreeder
 
 			while (watch.Elapsed < timeLimit)
 			{
-				var program = new SolutionProgram((DirectiveNode)SearchMethodsSupport.createRandomTree(NodeClass.directive, profile, maxDepth));
+				var program = new SolutionProgram((DirectiveNode)NodeCreator.defaultCreator()
+					.createRandomTree(NodeClass.directive, profile, maxDepth, new ProgramStatistics(generator.properties)), generator.properties);
 				var performance = evaluate(batchSize, program);
-				if (performance > bestPerformance)
+				if (performance.toDouble() > bestPerformance.toDouble())
 				{
 					bestPerformance = performance;
 					bestProgram = program;
@@ -193,8 +257,8 @@ namespace ProgramBreeder
 					if (watch.Elapsed > timeLimit)
 						return bestProgram;
 
-					var program = new SolutionProgram((DirectiveNode)item);
-					var performance = evaluate(batchSize, program);
+					var program = new SolutionProgram((DirectiveNode)item, generator.properties);
+					var performance = evaluate(batchSize, program).toDouble();
 					//Console.WriteLine(program.ToString());
 					//Console.WriteLine($"performance: {performance}");
 

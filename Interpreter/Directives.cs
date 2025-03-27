@@ -9,7 +9,7 @@ namespace Interpreter
     {
 		protected static int indent = 0;
 		protected List<Node> placeHolder = new List<Node>();
-        public const int LoopLimit = 1000;
+        public const int LoopLimit = 100;
 
 		/// <summary>
 		/// Executes the directive WITHOUT executing other directives conected to it through "nextDirective". BEWARE of this behaviour especially in bodies of cycles!
@@ -59,7 +59,7 @@ namespace Interpreter
 
 		public DirectiveNode()
 		{
-			createSlots();
+			//createSlots();
 		}
 	}
 
@@ -76,13 +76,13 @@ namespace Interpreter
         public directivesSequence(List<DirectiveNode> directives)
         {
             this.sequence = new List<DirectiveNode>(directives);
-			createSlots();
+			//createSlots();
 			this.setNextDirective(directives[0]);
 
 			for (int i = 0; i < directives.Count - 1; i++)
 				directives[i].setNextDirective(directives[i + 1]);
 
-			directives[directives.Count - 1].setNextDirective(new directiveTerminal());
+			//directives[directives.Count - 1].setNextDirective(new directiveTerminal());
 		}
 
         public override void execute(Interpret interpreter)
@@ -138,14 +138,14 @@ namespace Interpreter
 
 		public directiveIF(BoolNode exp, DirectiveNode dir)
         {
-			createSlots();
+			//createSlots();
 			this.successors.setSuccessor(exp, 0);
 			this.successors.setSuccessor(dir, 1);
         }
 
         public override void execute(Interpret interpreter)
         {
-            if (expression.eval(interpreter))
+            if (expression.evalWithLogging(interpreter))
                 directive.executeAll(interpreter);
         }
 
@@ -187,7 +187,7 @@ namespace Interpreter
 
         public directiveIFELSE(BoolNode exp, DirectiveNode directiveIF, DirectiveNode directiveELSE)
         {
-			createSlots();
+			//createSlots();
 			this.successors.setSuccessor(exp, 0);
 			this.successors.setSuccessor(directiveIF, 1);
 			this.successors.setSuccessor(directiveELSE, 2);
@@ -195,7 +195,7 @@ namespace Interpreter
 
         public override void execute(Interpret interpreter)
         {
-            if (expression.eval(interpreter))
+            if (expression.evalWithLogging(interpreter))
                 directiveIF.executeAll(interpreter);
             else directiveELSE.executeAll(interpreter);
         }
@@ -231,14 +231,14 @@ namespace Interpreter
 
 		public directiveAssign(NumericNode varIndex, NumericNode value)
         {
-			createSlots();
+			//createSlots();
 			this.successors.setSuccessor(varIndex, 0);
 			this.successors.setSuccessor(value, 1);
 		}
 
         public override void execute(Interpret interpreter)
         {
-            interpreter.getNumVariable(varIndex.eval(interpreter)).assign(value.eval(interpreter));
+            interpreter.getNumVariable(varIndex.evalWithLogging(interpreter)).assign(value.evalWithLogging(interpreter));
         }
 
         public override string ToString()
@@ -280,13 +280,13 @@ namespace Interpreter
 
         public directiveIncrement(NumericNode variableIndex)
         {
-			createSlots();
+			//createSlots();
 			successors.setSuccessor(variableIndex, 0);
         }
 
         public override void execute(Interpret interpreter)
         {
-            NumericVariable v = interpreter.getNumVariable(variableIndex.eval(interpreter));
+            NumericVariable v = interpreter.getNumVariable(variableIndex.evalWithLogging(interpreter));
             v.increment();
         }
 
@@ -322,13 +322,13 @@ namespace Interpreter
 
         public directiveDecrement(NumericNode variableIndex)
         {
-			createSlots();
+			//createSlots();
 			successors.setSuccessor(variableIndex, 0);
 		}
 
         public override void execute(Interpret interpreter)
         {
-            NumericVariable v = interpreter.getNumVariable(variableIndex.eval(interpreter));
+            NumericVariable v = interpreter.getNumVariable(variableIndex.evalWithLogging(interpreter));
             v.decrement();
         }
 
@@ -365,15 +365,15 @@ namespace Interpreter
 
 		public directiveAddLast(NumericNode listIndex, NumericNode valueToAdd)
         {
-			createSlots();
+			//createSlots();
 			successors.setSuccessor(listIndex, 0);
 			successors.setSuccessor(valueToAdd, 1);
         }
 
         public override void execute(Interpret interpreter)
         {
-            List<NumericVariable> list = interpreter.getList(listIndex.eval(interpreter));
-            list.Add(new NumericVariable(value.eval(interpreter)));
+            List<NumericVariable> list = interpreter.getList(listIndex.evalWithLogging(interpreter));
+            list.Add(new NumericVariable(value.evalWithLogging(interpreter)));
         }
 
         public override string ToString()
@@ -411,15 +411,15 @@ namespace Interpreter
 
 		public directiveAddFirst(NumericNode index, NumericNode value)
         {
-			createSlots();
-			successors.setSuccessor(listIndex, 0);
+			//createSlots();
+			successors.setSuccessor(index, 0);
 			successors.setSuccessor(value, 1);
 		}
 
         public override void execute(Interpret interpreter)
         {
-            List<NumericVariable> list = interpreter.getList(listIndex.eval(interpreter));
-            list.Insert(0, new NumericVariable(value.eval(interpreter)));
+            List<NumericVariable> list = interpreter.getList(listIndex.evalWithLogging(interpreter));
+            list.Insert(0, new NumericVariable(value.evalWithLogging(interpreter)));
         }
 
         public override string ToString()
@@ -456,13 +456,13 @@ namespace Interpreter
 
         public directiveRemoveFirst(NumericNode index)
         {
-			createSlots();
+			//createSlots();
 			successors.setSuccessor(index, 0);
         }
 
         public override void execute(Interpret interpreter)
         {
-            List<NumericVariable> list = interpreter.getList(listIndex.eval(interpreter));
+            List<NumericVariable> list = interpreter.getList(listIndex.evalWithLogging(interpreter));
 			if (list.Count > 0)
 				list.RemoveAt(0);
         }
@@ -499,13 +499,13 @@ namespace Interpreter
 
 		public directiveRemoveLast(NumericNode index)
         {
-			createSlots();
+			//createSlots();
 			successors.setSuccessor(index, 0);
 		}
 
         public override void execute(Interpret interpreter)
         {
-            List<NumericVariable> list = interpreter.getList(listIndex.eval(interpreter));
+            List<NumericVariable> list = interpreter.getList(listIndex.evalWithLogging(interpreter));
 			if (list.Count > 0)
 				list.RemoveAt(list.Count - 1);
         }
@@ -544,7 +544,7 @@ namespace Interpreter
 
 		public directiveFOR(NumericNode varIndex, NumericNode value, DirectiveNode directive)
         {
-			createSlots();
+			//createSlots();
 			successors.setSuccessor(varIndex, 0);
 			successors.setSuccessor(value, 1);
 			successors.setSuccessor(directive, 2);
@@ -552,9 +552,9 @@ namespace Interpreter
 
         public override void execute(Interpret interpreter)
         {
-            int limit = limitVal.eval(interpreter),
+            int limit = limitVal.evalWithLogging(interpreter),
                 counter = 0;
-            NumericVariable v = interpreter.getNumVariable(varIndex.eval(interpreter));
+            NumericVariable v = interpreter.getNumVariable(varIndex.evalWithLogging(interpreter));
             while (v.getValue() < limit && counter < LoopLimit)
             {
                 directive.executeAll(interpreter);
@@ -606,7 +606,7 @@ namespace Interpreter
 
         public directiveFOREACH(NumericNode varIndex, NumericNode listIndex, DirectiveNode directive)
         {
-			createSlots();
+			//createSlots();
 			successors.setSuccessor(varIndex, 0);
 			successors.setSuccessor(listIndex, 1);
 			successors.setSuccessor(directive, 2);
@@ -614,8 +614,8 @@ namespace Interpreter
 
         public override void execute(Interpret interpreter)
         {
-            NumericVariable v = interpreter.getNumVariable(varIndex.eval(interpreter));
-            int listInd = interpreter.getNumVariable(listIndex.eval(interpreter)).getValue();
+            NumericVariable v = interpreter.getNumVariable(varIndex.evalWithLogging(interpreter));
+            int listInd = interpreter.getNumVariable(listIndex.evalWithLogging(interpreter)).getValue();
 			var list = interpreter.getList(listInd);
             int counter = 0;
 			int index = 0;
@@ -666,7 +666,7 @@ namespace Interpreter
 
 		public directiveWHILE(BoolNode exp, DirectiveNode dir)
         {
-			createSlots();
+			//createSlots();
 			successors.setSuccessor(exp, 0);
 			successors.setSuccessor(dir, 1);
 		}
@@ -674,7 +674,7 @@ namespace Interpreter
         public override void execute(Interpret interpreter)
         {
             int counter = 0;
-            while (expression.eval(interpreter) && counter < LoopLimit)
+            while (expression.evalWithLogging(interpreter) && counter < LoopLimit)
             {
                 dir.executeAll(interpreter);
                 counter++;
@@ -710,14 +710,14 @@ namespace Interpreter
 
 		public directiveSetOutput(NumericNode outpuIndex, NumericNode value)
 		{
-			createSlots();
+			//createSlots();
 			this.successors.setSuccessor(outpuIndex, 0);
 			this.successors.setSuccessor(value, 1);
 		}
 
 		public override void execute(Interpret interpreter)
 		{
-			interpreter.setOutput(outpuIndex.eval(interpreter), value.eval(interpreter));
+			interpreter.setOutput(outpuIndex.evalWithLogging(interpreter), value.evalWithLogging(interpreter));
 		}
 
 		public override NodeType type => NodeType.dirSetOutput;
@@ -749,6 +749,10 @@ namespace Interpreter
 
 	public class directiveTerminal : DirectiveNode
 	{
+		private static Lazy<directiveTerminal> singleton 
+			= new Lazy<directiveTerminal>(() => new directiveTerminal());
+		public static directiveTerminal instance => singleton.Value;
+
 		public override void execute(Interpret interpreter)
 		{
 			//nothing here
@@ -786,9 +790,14 @@ namespace Interpreter
 			return "End;";
 		}
 
-		public directiveTerminal()
+		private directiveTerminal()
 		{
-			createSlots();
+			//createSlots();
+		}
+
+		public override void setNextDirective(DirectiveNode d)
+		{
+			return;	//no next directive here
 		}
 	}
 

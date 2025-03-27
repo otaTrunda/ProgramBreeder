@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.Emit;
 using System.Text;
 using Interpreter;
 
@@ -40,10 +41,12 @@ namespace ProgramBreeder
 				return;
 
 			int successorIndex = r.Next(selectedNode.successors.count);
-			if (profile is NodeTypeRelativizedFrequencyProfile)
-				selectedNode.setSuccessor(SearchMethodsSupport.createRandomTree(selectedNode.successors.GetSlot(successorIndex).argumentClass, (NodeTypeRelativizedFrequencyProfile)profile, treeDepth, selectedNode.type), successorIndex);
-			else selectedNode.setSuccessor(SearchMethodsSupport.createRandomTree(selectedNode.successors.GetSlot(successorIndex).argumentClass, profile, treeDepth), successorIndex);
-		}
+			selectedNode.setSuccessor(NodeCreator.defaultCreator()
+                .createRandomTree(selectedNode.successors.GetSlot(successorIndex).argumentClass, profile, treeDepth, new ProgramStatistics(p.properties)), successorIndex);
+		
+
+
+        }
 
 		public PointMutation(NodeTypeFrequencyProfile profile, int treeDepth)
 		{
@@ -52,66 +55,7 @@ namespace ProgramBreeder
 		}
 	}
 
-	abstract class Selector<T>
-	{
-		protected static Random r => Program.r;
-		public abstract EvaluatedEntity<T> select(List<EvaluatedEntity<T>> candidates);
-	}
-
-	class RouletteSelector<T> : Selector<T>
-	{
-		public override EvaluatedEntity<T> select(List<EvaluatedEntity<T>> candidates)
-		{
-			double totalSum = candidates.Sum(c => c.value);
-            if (totalSum == 0)
-            {
-                return candidates[r.Next(candidates.Count)];
-            }
-
-			double randomVal = r.NextDouble() * totalSum;
-
-			int rouletteIndex = 0;
-			foreach (var cummulativeSum in getCummulativeSums(candidates))
-			{
-				if (randomVal < cummulativeSum)
-					return candidates[rouletteIndex];
-				rouletteIndex++;
-			}
-			throw new Exception();
-		}
-
-		protected static IEnumerable<double> getCummulativeSums(List<EvaluatedEntity<T>> candidates)
-		{
-			double sum = 0;
-			foreach (var item in candidates)
-			{
-				sum += item.value;
-				yield return sum;
-			}
-		}
-	}
-
-	class TournamentSelector<T> : Selector<T>
-	{
-		int tournamentSize = 5;
-		public override EvaluatedEntity<T> select(List<EvaluatedEntity<T>> candidates)
-		{
-			EvaluatedEntity<T> best = candidates[r.Next(candidates.Count)];
-			for (int i = 1; i < tournamentSize; i++)
-			{
-				EvaluatedEntity<T> candidate = candidates[r.Next(candidates.Count)];
-				if (candidate.value > best.value)
-					best = candidate;
-			}
-			return best;
-		}
-
-		public TournamentSelector(int tournamentSize = 5)
-		{
-			this.tournamentSize = tournamentSize;
-		}
-	}
-
+    // probably not working correctly. No longer maintained. Might be revisited at some point
     class TreeIterator
     {
         public static IEnumerable<Node> enumerateAllTrees(NodeClass cl, int depth, NodeTypeFrequencyProfile profile)
@@ -168,7 +112,7 @@ namespace ProgramBreeder
             switch (c)
             {
                 case NodeClass.directive:
-                    n = new directiveTerminal();
+                    n = directiveTerminal.instance;
                     yield return n;
                     break;
                 case NodeClass.numeric:
@@ -179,8 +123,8 @@ namespace ProgramBreeder
                     }
                     break;
                 case NodeClass.boolean:
-                    yield return new BoolConstant(false);
-                    yield return new BoolConstant(true);
+                    //yield return new BoolConstant(false);
+                    //yield return new BoolConstant(true);
                     break;
                 default:
                     break;
@@ -191,7 +135,7 @@ namespace ProgramBreeder
         {
             foreach (var item in EnumUtils.getTypesByClass(c))
             {
-                Node n = SearchMethodsSupport.createPrototypeNode(item);
+                Node n = NodeCreator.defaultCreator().createPrototypeNode(item);
                 if (n.successors.count <= 0)
                     continue;
                 yield return n;

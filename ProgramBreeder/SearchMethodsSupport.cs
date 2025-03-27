@@ -12,88 +12,20 @@ namespace ProgramBreeder
 		protected static Random r => Program.r;
 
 		/// <summary>
-		/// Creates a new node that is "default" for given class. For "directive" the default value is TerminalDirective, for "boolean" the default is BoolConstant with value "false", and for numeric the default is "NumericConstant" with value 0.
-		/// If NodeCreationConstrains are given, then other result might be returned. E.g. if the constrains forbid constants, it will return input-reading-node instead of a constant one, etc.
-		/// </summary>
-		/// <param name="cl"></param>
-		/// <returns></returns>
-		public static Node createDefaultNode(NodeClass cl, NodeCreationConstrains constrains = null)
-		{
-			switch (cl)
-			{
-				case NodeClass.directive:
-					return new directiveTerminal();
-				case NodeClass.numeric:
-					if (constrains?.Contains(NodeCreationContrainsOption.cantBeConstant) == true)
-						return new InputNode(0);
-					return new NumericConstant(0);
-				case NodeClass.boolean:
-					if (constrains?.Contains(NodeCreationContrainsOption.cantBeConstant) == true)
-						return new BoolEqualsOperator(new InputNode(0), new NumericConstant(0));
-					return new BoolConstant(false);
-				default:
-					throw new Exception();
-			}
-		}
-
-		/// <summary>
-		/// Creates new node of given type. The returned node is a prototype with default value. 
-		/// E.g. for numeric constant it will always have a value zero, in case of node that requires successors, these seuccessors will be set to null. (It is necessarry to set them later.)
-		/// </summary>
-		/// <param name="type"></param>
-		/// <returns></returns>
-		public static Node createPrototypeNode(NodeType type)
-		{
-			return NodeFactory.createNode(type);
-		}
-
-		/// <summary>
-		/// Creates a fully initialized node of given type. If the node requires successors, these successors will also be created and assigned to the node. Successors will be default-value-nodes of required types.
-		/// </summary>
-		/// <param name="type"></param>
-		/// <returns></returns>
-		public static Node createRandomNode(NodeType type, NodeCreationConstrains constrains = null)
-		{
-			Node n;
-			if (type == NodeType.BoolConstant)
-			{
-				n = new BoolConstant(r.NextDouble() < 0.5);
-				return n;
-			}
-			if (type == NodeType.NumConst)
-			{
-				n = new NumericConstant(r.Next(10));
-				return n;
-			}
-			if (type == NodeType.NumInput)
-			{
-				n = new InputNode(r.Next(10));
-				return n;
-			}
-			n = createPrototypeNode(type);
-
-			for (int i = 0; i < n.successors.count; i++)
-			{
-				n.setSuccessor(createDefaultNode(n.successors.GetSlot(i).argumentClass, constrains), i);
-			}
-			return n;
-		}
-
-		/// <summary>
 		/// Returns all posible node of given type. If the node requires successors, these successors will also be created and assigned to the node. Successors will be default-value-nodes of required types.
 		/// </summary>
 		/// <param name="type"></param>
 		/// <returns></returns>
-		public static IEnumerable<Node> enumerateAllNodes(NodeType type, NodeCreationConstrains constrains = null)
+		public static IEnumerable<Node> enumerateAllNodes(NodeType type, ProgramStatistics constrains = null)
 		{
 			Node n;
 			int constantsLimit = 2;
 			switch (type)
 			{
-				case NodeType.BoolConstant:
+				//case NodeType.BoolConstant:
 					//yield return new BoolConstant(false);	//boolean constants are no longer supported
 					//yield return new BoolConstant(true);
-					break;
+				//	break;
 
 				case NodeType.NumConst:
 					for (int i = 0; i < constantsLimit; i++)
@@ -105,12 +37,12 @@ namespace ProgramBreeder
 				case NodeType.NumInput:
 					for (int i = 0; i < constantsLimit; i++)
 					{
-						yield return new InputNode(i);
+						yield return new ReadInputNode(i);
 					}
 					break;
 
 				default:		
-					n = createPrototypeNode(type);
+					n = NodeCreator.defaultCreator().createPrototypeNode(type);
 					yield return n;
 					break;
 			}
@@ -121,7 +53,7 @@ namespace ProgramBreeder
 		/// </summary>
 		/// <param name="type"></param>
 		/// <returns></returns>
-		public static IEnumerable<Node> enumerateAllNonConstantTerminalNodes(NodeClass cl, NodeCreationConstrains constrains = null)
+		public static IEnumerable<Node> enumerateAllNonConstantTerminalNodes(NodeClass cl, ProgramStatistics constrains = null)
 		{
 			Node n;
 			int limit = 2;
@@ -145,75 +77,10 @@ namespace ProgramBreeder
 			}
 		}
 
-		/// <summary>
-		/// Creates a new fully initialized node whose type is selected randomly based on distribution in given NodeTypeFrequencyProfile object. Node that require value to be set (like numeric constants) will receive a random number between 0 and 10 as their value.
-		/// If the node requires successors to be specified, such successors will be created and default-value-node will be used.
-		/// </summary>
-		/// <param name="cl"></param>
-		/// <param name="profile"></param>
-		/// <returns></returns>
-		public static Node createRandomNode(NodeClass cl, NodeTypeFrequencyProfile profile, NodeCreationConstrains constrains = null)
-		{
-			NodeType t = profile.getRandomNodeType(cl, constrains);
-			return createRandomNode(t, constrains);
-		}
-
-		/// <summary>
-		/// Creates a new fully initialized node whose type is selected randomly based on distribution in given NodeTypeFrequencyProfile object. Node that require value to be set (like numeric constants) will receive a random number between 0 and 10 as their value.
-		/// If the node requires successors to be specified, such successors will be created and default-value-node will be used.
-		/// </summary>
-		/// <param name="cl"></param>
-		/// <param name="profile"></param>
-		/// <returns></returns>
-		public static Node createRandomNode(NodeClass cl, NodeType? parrentType, NodeTypeRelativizedFrequencyProfile profile, NodeCreationConstrains constrains = null)
-		{
-			NodeType t = profile.getRandomNodeType(cl, parrentType, constrains);
-			return createRandomNode(t, constrains);
-		}
-
-		/// <summary>
-		/// Creates a tree of fully instantiated nodes with given depth. Nodes at the leaf level will be default-value-nodes.
-		/// </summary>
-		/// <param name="cl"></param>
-		/// <param name="profile"></param>
-		/// <param name="depth"></param>
-		/// <returns></returns>
-		public static Node createRandomTree(NodeClass cl, NodeTypeFrequencyProfile profile, int depth, NodeCreationConstrains contrains = null)
-		{
-			if (depth == 0)
-				return createDefaultNode(cl, contrains);
-			Node root = createRandomNode(cl, profile, contrains);
-			foreach (var slot in root.successors.getSlots())
-			{
-				slot.setNodeConnectedToSlot(createRandomTree(slot.argumentClass, profile, depth - 1, contrains));
-			}
-			return root;
-		}
-
-		/// <summary>
-		/// Creates a tree of fully instantiated nodes with given depth. Nodes at the leaf level will be default-value-nodes.
-		/// </summary>
-		/// <param name="cl"></param>
-		/// <param name="profile"></param>
-		/// <param name="depth"></param>
-		/// <returns></returns>
-		public static Node createRandomTree(NodeClass cl, NodeTypeRelativizedFrequencyProfile profile, int depth, NodeType? parrentType = null, NodeCreationConstrains contrains = null)
-		{
-			if (depth == 0)
-				return createDefaultNode(cl, contrains);
-			Node root = createRandomNode(cl, parrentType, profile, contrains);
-			
-			foreach (var slot in root.successors.getSlots())
-			{
-				slot.setNodeConnectedToSlot(createRandomTree(slot.argumentClass, profile, depth - 1, root?.type, contrains));
-			}
-			return root;
-		}
-
-		public static IEnumerable<Node> enumerateAllTrees(NodeClass rootNodeClass, int depth, NodeCreationConstrains constrains = null)
+		public static IEnumerable<Node> enumerateAllTrees(NodeClass rootNodeClass, int depth, ProgramStatistics constrains = null)
 		{
 			if (depth <= 0)	//it should not get here anyway. Unless it was already called with depth = 0;
-				yield return createDefaultNode(rootNodeClass, constrains);
+				yield return NodeCreator.defaultCreator().createTerminalNode(rootNodeClass, constrains);
 
 			if (depth == 1)
 			{
@@ -249,7 +116,7 @@ namespace ProgramBreeder
 			}
 		}
 
-		private static IEnumerable<Node> fillSlotsWithAllPossibilities(Node n, int depth, int slotIndex, NodeCreationConstrains constrains = null)
+		private static IEnumerable<Node> fillSlotsWithAllPossibilities(Node n, int depth, int slotIndex, ProgramStatistics constrains = null)
 		{
 			if (slotIndex >= n.successors.count)
 				yield return n.createDeepCopy();
@@ -275,7 +142,6 @@ namespace ProgramBreeder
 	/// </summary>
 	class NodeTypeFrequencyProfile
 	{
-		protected static Random r = new Random();
 		Dictionary<NodeType, int> frequencies;
 		int sumOfFrequencies;
 		Dictionary<NodeClass, List<NodeType>> typesByClasses;
@@ -375,10 +241,10 @@ namespace ProgramBreeder
 		/// </summary>
 		/// <param name="c"></param>
 		/// <returns></returns>
-		public virtual NodeType getRandomNodeType(NodeClass c, NodeCreationConstrains constrains = null)
+		public virtual NodeType getRandomNodeType(NodeClass c, ProgramStatistics constrains = null)
 		{
 			int rouletteWheelIndex = 0;
-			int sampledNumber = r.Next(sumsOfFrequenciesByClasses[c]);
+			int sampledNumber = Program.r.Next(sumsOfFrequenciesByClasses[c]);
 			foreach (var cummulativeSum in getCummulativeFrequencies(c))
 			{
 				if (sampledNumber < cummulativeSum)
@@ -489,7 +355,7 @@ namespace ProgramBreeder
 		/// </summary>
 		/// <param name="c"></param>
 		/// <returns></returns>
-		public virtual NodeType getRandomNodeType(NodeClass c, NodeType? parrentType, NodeCreationConstrains constrains = null)
+		public virtual NodeType getRandomNodeType(NodeClass c, NodeType? parrentType, ProgramStatistics constrains = null)
 		{
 			if (parrentType == null || !relativizedProfiles.ContainsKey(parrentType.Value))
 				return simpleProfile.getRandomNodeType(c, constrains);
@@ -497,7 +363,7 @@ namespace ProgramBreeder
 			return relativizedProfiles[parrentType.Value].getRandomNodeType(c, constrains);
 		}
 
-		public override NodeType getRandomNodeType(NodeClass c, NodeCreationConstrains constrains = null)
+		public override NodeType getRandomNodeType(NodeClass c, ProgramStatistics constrains = null)
 		{
 			return simpleProfile.getRandomNodeType(c, constrains);
 		}
@@ -506,12 +372,76 @@ namespace ProgramBreeder
 	class EvaluatedEntity<T>
 	{
 		public T item;
-		public double value;
+		public IEvaluation value;
 
-		public EvaluatedEntity(T item, double v)
+		public EvaluatedEntity(T item, IEvaluation v)
 		{
 			this.item = item;
 			this.value = v;
+		}
+	}
+
+	public interface IEvaluation : IComparable<IEvaluation>
+	{
+		public double toDouble();
+		public double percCorrect();
+	}
+
+	public struct Evaluation0 : IEvaluation
+	{
+		public double val;
+		public double toDouble()
+		{
+			return val;
+		}
+
+		public double percCorrect()
+		{
+			return val;
+		}
+
+		public int CompareTo(IEvaluation other)
+		{
+			return this.toDouble().CompareTo(other.toDouble());
+		}
+
+		public Evaluation0(double val)
+		{
+			this.val = val;
+		}
+	}
+
+	public struct Evaluation1 : IEvaluation
+	{
+		private double pCorrect;
+		public double maxCorrelation;
+		private double val;
+
+		public double toDouble()
+		{
+			return val;
+		}
+
+		public double percCorrect()
+		{
+			return pCorrect;
+		}
+
+		public Evaluation1(double percCorrect, double maxCorrelation)
+		{
+			this.pCorrect = percCorrect;
+			this.maxCorrelation = maxCorrelation;
+			this.val = percCorrect * 100 + maxCorrelation * 100;
+		}
+
+		public override string ToString()
+		{
+			return val + " (" + pCorrect + ", " + maxCorrelation + ")";
+		}
+
+		int IComparable<IEvaluation>.CompareTo(IEvaluation other)
+		{
+			return this.toDouble().CompareTo(other.toDouble());
 		}
 	}
 

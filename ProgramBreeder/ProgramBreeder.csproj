@@ -85,12 +85,14 @@
     <Compile Include="GraphVisualizer.Designer.cs">
       <DependentUpon>GraphVisualizer.cs</DependentUpon>
     </Compile>
+    <Compile Include="NodeCreator.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="ProgramTreeDrawer.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="SearchAlgorithm.cs" />
     <Compile Include="SearchMethodsSupport.cs" />
     <Compile Include="SearchOperators.cs" />
+    <Compile Include="Selectors.cs" />
     <Compile Include="SolutionProgram.cs" />
     <Compile Include="TrainingSample.cs" />
   </ItemGroup>

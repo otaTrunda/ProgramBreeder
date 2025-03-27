@@ -51,8 +51,6 @@ namespace ProgramBreeder
 
     public class Factory
     {
-        private static Random r = new Random();
-
         #region Number creation
 
         public static NumericNode createNumericConstant(int number)
@@ -70,8 +68,8 @@ namespace ProgramBreeder
                     return new ListGetLast(parram);
                 case NumberType.listSizeGetter:
                     return new ListSizeGetter(parram);
-                case NumberType.random:
-                    return new RandomGeneratorNode(parram);
+                //case NumberType.random:
+                //    return new RandomGeneratorNode(parram);
                 case NumberType.valueGetter:
                     return new ValueGetter(parram);
                 default:
@@ -98,21 +96,9 @@ namespace ProgramBreeder
             }
         }
 
-        private static NumericNode createRandomNumericConstant()
-        {
-            if (r.NextDouble() <= 0.8)
-                return new NumericConstant(r.Next(10));
-            return new NumericConstant(r.Next(100));
-        }
-
         #endregion
 
         #region Boolean expressions creation
-
-        public static BoolNode createBoolConstant(bool value)
-        {
-            return new BoolConstant(value);
-        }
 
         public static BoolNode createBoolExpNot(BoolNode expression)
         {
